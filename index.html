@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>豪哥墨点大作战 - 50关闯关</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #f5f0e8;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  #gameContainer {
+    position: relative;
+    border: 3px solid #3a3a3a;
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    cursor: none;
+  }
+  canvas { display: block; border-radius: 5px; }
+  #ui {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+  }
+  #topBar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    pointer-events: auto;
+  }
+  .info-box {
+    background: rgba(255,255,255,0.85);
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #333;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  #progressBar {
+    width: 200px;
+    height: 10px;
+    background: rgba(0,0,0,0.15);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  #progressFill {
+    height: 100%;
+    background: linear-gradient(90deg, #e74c3c, #c0392b);
+    border-radius: 5px;
+    transition: width 0.3s;
+  }
+  /* Overlay screens */
+  .overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: rgba(245, 240, 232, 0.95);
+    pointer-events: auto;
+    z-index: 10;
+    transition: opacity 0.3s;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 {
+    font-size: 48px;
+    color: #2c2c2c;
+    margin-bottom: 10px;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+  }
+  .overlay h2 {
+    font-size: 28px;
+    color: #555;
+    margin-bottom: 20px;
+    font-weight: normal;
+  }
+  .overlay p {
+    font-size: 16px;
+    color: #777;
+    margin-bottom: 8px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .overlay .subtitle {
+    font-size: 20px;
+    color: #888;
+    margin-bottom: 30px;
+  }
+  .btn {
+    padding: 14px 48px;
+    font-size: 20px;
+    font-weight: bold;
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin: 8px;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    color: white;
+    box-shadow: 0 4px 15px rgba(231,76,60,0.4);
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(231,76,60,0.5);
+  }
+  .btn-secondary {
+    background: linear-gradient(135deg, #666, #444);
+    color: white;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  }
+  .btn-secondary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+  }
+  .ink-splash {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(44,44,44,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  #levelSelect {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 6px;
+    margin: 20px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 10px;
+  }
+  .level-btn {
+    width: 44px;
+    height: 44px;
+    border: 2px solid #ccc;
+    border-radius: 8px;
+    background: white;
+    font-size: 14px;
+    font-weight: bold;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .level-btn.unlocked {
+    border-color: #e74c3c;
+    color: #e74c3c;
+  }
+  .level-btn.unlocked:hover {
+    background: #e74c3c;
+    color: white;
+    transform: scale(1.1);
+  }
+  .level-btn.cleared {
+    background: #27ae60;
+    border-color: #27ae60;
+    color: white;
+  }
+  .level-btn.locked {
+    background: #eee;
+    color: #bbb;
+    cursor: not-allowed;
+  }
+  .stars { font-size: 28px; margin: 10px 0; }
+  .star { color: #ccc; }
+  .star.filled { color: #f39c12; }
+  #gameOverOverlay .result-text {
+    font-size: 36px;
+    font-weight: bold;
+    margin: 15px 0;
+  }
+  .result-win { color: #27ae60; }
+  .result-lose { color: #e74c3c; }
+  .tip-box {
+    background: rgba(255,255,255,0.9);
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 15px 25px;
+    margin: 15px 0;
+    max-width: 400px;
+    text-align: left;
+  }
+  .tip-box h3 {
+    color: #e74c3c;
+    margin-bottom: 8px;
+    font-size: 16px;
+  }
+  .tip-box li {
+    font-size: 14px;
+    color: #555;
+    margin: 4px 0;
+  }
+</style>
+</head>
+<body>
+
+<div id="gameContainer">
+  <canvas id="gameCanvas"></canvas>
+  <div id="ui">
+    <div id="topBar" class="hidden">
+      <div class="info-box" id="levelInfo">第 1 关</div>
+      <div class="info-box">
+        <span id="scoreText">得分: 0</span>
+        <div id="progressBar"><div id="progressFill" style="width:0%"></div></div>
+      </div>
+      <div class="info-box" id="sizeInfo">大小: 20</div>
+    </div>
+  </div>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startScreen">
+    <h1>豪哥墨点大作战</h1>
+    <div class="subtitle">50关闯关挑战</div>
+    <div class="tip-box">
+      <h3>游戏规则</h3>
+      <ul>
+        <li>🖱️ 移动鼠标控制红色墨点</li>
+        <li>⚫ 吞噬比你小的黑色墨点来变大</li>
+        <li>💀 碰到比你大的墨点则游戏结束</li>
+        <li>🎯 达到目标大小即可过关</li>
+        <li>⭐ 根据用时获得星级评价</li>
+      </ul>
+    </div>
+    <button class="btn btn-primary" onclick="showLevelSelect()">开始游戏</button>
+  </div>
+
+  <!-- Level Select -->
+  <div class="overlay hidden" id="levelSelectScreen">
+    <h2 style="font-size:24px;">选择关卡</h2>
+    <div id="levelSelect"></div>
+    <button class="btn btn-secondary" onclick="showStart()">返回</button>
+  </div>
+
+  <!-- Game Over -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <h2 id="gameOverTitle">游戏结束</h2>
+    <div class="result-text" id="resultText"></div>
+    <div class="stars" id="starsDisplay"></div>
+    <p id="gameOverMsg"></p>
+    <div>
+      <button class="btn btn-primary" id="retryBtn" onclick="retryLevel()">重新挑战</button>
+      <button class="btn btn-secondary" onclick="showLevelSelect()">选择关卡</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 游戏配置
+// ============================================================
+const CANVAS_W = 900;
+const CANVAS_H = 640;
+const PLAYER_INITIAL_SIZE = 20;
+const PLAYER_SPEED = 4.5;
+const MIN_ENEMY_SIZE = 8;
+const MAX_ENEMY_SIZE_BASE = 60;
+const EAT_GROWTH = 0.8;
+const BG_COLOR = '#f5f0e8';
+const PAPER_TEXTURE = true;
+
+// ============================================================
+// 关卡配置生成（50关）
+// ============================================================
+function generateLevels() {
+  const levels = [];
+  for (let i = 1; i <= 50; i++) {
+    const t = (i - 1) / 49; // 0~1 progress
+    const enemyCount = Math.floor(8 + t * 52); // 8~60
+    const maxEnemySize = MAX_ENEMY_SIZE_BASE + t * 80; // 60~140
+    const enemySpeed = 0.8 + t * 2.5; // 0.8~3.3
+    const targetSize = Math.floor(PLAYER_INITIAL_SIZE + 15 + t * 85); // 35~120
+    const bigEnemyRatio = 0.15 + t * 0.35; // 15%~50% chance of big enemies
+    const smartEnemyRatio = Math.min(t * 0.6, 0.5); // 0~50% smart enemies
+    const timeLimit = Math.floor(60 - t * 25); // 60~35 seconds
+    levels.push({
+      level: i,
+      enemyCount,
+      maxEnemySize,
+      enemySpeed,
+      targetSize,
+      bigEnemyRatio,
+      smartEnemyRatio,
+      timeLimit,
+    });
+  }
+  return levels;
+}
+
+const LEVELS = generateLevels();
+
+// ============================================================
+// 游戏状态
+// ============================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = CANVAS_W;
+canvas.height = CANVAS_H;
+
+let gameState = 'start'; // start, playing, paused, gameover, levelComplete
+let currentLevel = 1;
+let player = null;
+let enemies = [];
+let particles = [];
+let score = 0;
+let levelStartTime = 0;
+let mouseX = CANVAS_W / 2;
+let mouseY = CANVAS_H / 2;
+let animFrame = null;
+let unlockedLevel = parseInt(localStorage.getItem('inkGame_unlocked') || '1');
+let clearedLevels = JSON.parse(localStorage.getItem('inkGame_cleared') || '{}');
+
+// ============================================================
+// 墨点类
+// ============================================================
+class InkDot {
+  constructor(x, y, radius, color, isPlayer = false) {
+    this.x = x;
+    this.y = y;
+    this.radius = Math.max(3, radius);
+    this.color = color;
+    this.isPlayer = isPlayer;
+    this.vx = 0;
+    this.vy = 0;
+    this.targetX = x;
+    this.targetY = y;
+    this.alive = true;
+    this.opacity = 1;
+    this.wobble = Math.random() * Math.PI * 2;
+    this.wobbleSpeed = 0.02 + Math.random() * 0.03;
+    this.smart = false;
+    this.changeTimer = 0;
+    this.changeInterval = 60 + Math.random() * 120;
+    // Ink blob irregularity
+    this.blobs = [];
+    const blobCount = 5 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < blobCount; i++) {
+      this.blobs.push({
+        angle: (Math.PI * 2 / blobCount) * i + Math.random() * 0.5,
+        dist: 0.85 + Math.random() * 0.3,
+        size: 0.7 + Math.random() * 0.6,
+      });
+    }
+  }
+
+  update() {
+    this.wobble += this.wobbleSpeed;
+    if (this.isPlayer) {
+      // Player follows mouse smoothly
+      const dx = mouseX - this.x;
+      const dy = mouseY - this.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > 2) {
+        const speed = Math.min(PLAYER_SPEED, dist * 0.12);
+        this.vx = (dx / dist) * speed;
+        this.vy = (dy / dist) * speed;
+      } else {
+        this.vx *= 0.8;
+        this.vy *= 0.8;
+      }
+    } else {
+      // Enemy AI
+      this.changeTimer++;
+      if (this.changeTimer >= this.changeInterval) {
+        this.changeTimer = 0;
+        this.changeInterval = 60 + Math.random() * 120;
+        if (this.smart && player) {
+          // Smart enemy: move toward player if bigger, away if smaller
+          if (this.radius > player.radius) {
+            this.targetX = player.x + (Math.random() - 0.5) * 100;
+            this.targetY = player.y + (Math.random() - 0.5) * 100;
+          } else {
+            // Flee from player
+            const dx = this.x - player.x;
+            const dy = this.y - player.y;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1;
+            this.targetX = this.x + (dx / d) * 200;
+            this.targetY = this.y + (dy / d) * 200;
+          }
+        } else {
+          this.targetX = 40 + Math.random() * (CANVAS_W - 80);
+          this.targetY = 40 + Math.random() * (CANVAS_H - 80);
+        }
+      }
+      const dx = this.targetX - this.x;
+      const dy = this.targetY - this.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > 2) {
+        const speed = LEVELS[currentLevel - 1].enemySpeed;
+        this.vx = (dx / dist) * speed;
+        this.vy = (dy / dist) * speed;
+      }
+    }
+
+    this.x += this.vx;
+    this.y += this.vy;
+
+    // Boundary bounce
+    const r = this.radius;
+    if (this.x - r < 0) { this.x = r; this.vx *= -0.8; this.targetX = CANVAS_W / 2; }
+    if (this.x + r > CANVAS_W) { this.x = CANVAS_W - r; this.vx *= -0.8; this.targetX = CANVAS_W / 2; }
+    if (this.y - r < 0) { this.y = r; this.vy *= -0.8; this.targetY = CANVAS_H / 2; }
+    if (this.y + r > CANVAS_H) { this.y = CANVAS_H - r; this.vy *= -0.8; this.targetY = CANVAS_H / 2; }
+  }
+
+  draw(ctx) {
+    ctx.save();
+    ctx.globalAlpha = this.opacity;
+    ctx.translate(this.x, this.y);
+
+    // Draw irregular ink blob
+    ctx.beginPath();
+    const wobbleOffset = Math.sin(this.wobble) * 0.05;
+    for (let i = 0; i < this.blobs.length; i++) {
+      const b = this.blobs[i];
+      const angle = b.angle + wobbleOffset;
+      const dist = this.radius * b.dist;
+      const bx = Math.cos(angle) * dist;
+      const by = Math.sin(angle) * dist;
+      if (i === 0) {
+        ctx.moveTo(bx, by);
+      } else {
+        const prev = this.blobs[(i - 1 + this.blobs.length) % this.blobs.length];
+        const prevAngle = prev.angle + wobbleOffset;
+        const prevDist = this.radius * prev.dist;
+        const cpx = (Math.cos(prevAngle) * prevDist + bx) / 2;
+        const cpy = (Math.sin(prevAngle) * prevDist + by) / 2;
+        ctx.quadraticCurveTo(cpx, cpy, bx, by);
+      }
+    }
+    ctx.closePath();
+
+    // Fill with ink effect
+    if (this.isPlayer) {
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, this.radius);
+      grad.addColorStop(0, '#ff4444');
+      grad.addColorStop(0.5, '#cc2222');
+      grad.addColorStop(1, '#991111');
+      ctx.fillStyle = grad;
+    } else {
+      const grad = ctx.createRadialGradient(-this.radius * 0.2, -this.radius * 0.2, 0, 0, 0, this.radius);
+      grad.addColorStop(0, '#4a4a4a');
+      grad.addColorStop(0.6, '#222222');
+      grad.addColorStop(1, '#111111');
+      ctx.fillStyle = grad;
+    }
+    ctx.fill();
+
+    // Ink edge effect
+    ctx.strokeStyle = this.isPlayer ? 'rgba(150,20,20,0.5)' : 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Subtle inner highlight
+    ctx.beginPath();
+    ctx.arc(-this.radius * 0.25, -this.radius * 0.25, this.radius * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = this.isPlayer ? 'rgba(255,150,150,0.3)' : 'rgba(255,255,255,0.08)';
+    ctx.fill();
+
+    // Size indicator for comparison
+    if (!this.isPlayer && player && gameState === 'playing') {
+      if (this.radius < player.radius * 0.9) {
+        // Can eat - subtle green glow
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius + 3, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(46,204,113,0.3)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (this.radius > player.radius * 1.1) {
+        // Dangerous - subtle red glow
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius + 3, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(231,76,60,0.4)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// 粒子效果
+// ============================================================
+class Particle {
+  constructor(x, y, color) {
+    this.x = x;
+    this.y = y;
+    this.radius = 2 + Math.random() * 4;
+    this.color = color;
+    this.vx = (Math.random() - 0.5) * 4;
+    this.vy = (Math.random() - 0.5) * 4;
+    this.life = 1;
+    this.decay = 0.02 + Math.random() * 0.03;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vx *= 0.96;
+    this.vy *= 0.96;
+    this.life -= this.decay;
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.globalAlpha = this.life * 0.6;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius * this.life, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// 纸张纹理背景
+// ============================================================
+let paperCanvas = null;
+function generatePaperTexture() {
+  paperCanvas = document.createElement('canvas');
+  paperCanvas.width = CANVAS_W;
+  paperCanvas.height = CANVAS_H;
+  const pctx = paperCanvas.getContext('2d');
+  // Base color
+  pctx.fillStyle = BG_COLOR;
+  pctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  // Noise texture
+  const imageData = pctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+  const data = imageData.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const noise = (Math.random() - 0.5) * 15;
+    data[i] += noise;
+    data[i + 1] += noise;
+    data[i + 2] += noise;
+  }
+  pctx.putImageData(imageData, 0, 0);
+  // Subtle fiber lines
+  pctx.strokeStyle = 'rgba(180,170,155,0.15)';
+  pctx.lineWidth = 0.5;
+  for (let i = 0; i < 30; i++) {
+    pctx.beginPath();
+    const sx = Math.random() * CANVAS_W;
+    const sy = Math.random() * CANVAS_H;
+    pctx.moveTo(sx, sy);
+    pctx.lineTo(sx + (Math.random() - 0.5) * 200, sy + (Math.random() - 0.5) * 30);
+    pctx.stroke();
+  }
+}
+generatePaperTexture();
+
+// ============================================================
+// 初始化关卡
+// ============================================================
+function initLevel(levelNum) {
+  currentLevel = levelNum;
+  const cfg = LEVELS[levelNum - 1];
+  player = new InkDot(CANVAS_W / 2, CANVAS_H / 2, PLAYER_INITIAL_SIZE, '#cc2222', true);
+  enemies = [];
+  particles = [];
+  score = 0;
+
+  for (let i = 0; i < cfg.enemyCount; i++) {
+    let radius;
+    const isBig = Math.random() < cfg.bigEnemyRatio;
+    if (isBig) {
+      radius = PLAYER_INITIAL_SIZE + Math.random() * (cfg.maxEnemySize - PLAYER_INITIAL_SIZE);
+    } else {
+      radius = MIN_ENEMY_SIZE + Math.random() * (PLAYER_INITIAL_SIZE * 0.9);
+    }
+    let x, y, tries = 0;
+    do {
+      x = radius + Math.random() * (CANVAS_W - radius * 2);
+      y = radius + Math.random() * (CANVAS_H - radius * 2);
+      tries++;
+    } while (tries < 50 && Math.sqrt((x - CANVAS_W/2)**2 + (y - CANVAS_H/2)**2) < 120);
+
+    const enemy = new InkDot(x, y, radius, '#222222');
+    enemy.smart = Math.random() < cfg.smartEnemyRatio;
+    enemies.push(enemy);
+  }
+
+  levelStartTime = Date.now();
+  updateUI();
+}
+
+// ============================================================
+// 碰撞检测
+// ============================================================
+function checkCollisions() {
+  if (!player || !player.alive) return;
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (!e.alive) continue;
+    const dx = player.x - e.x;
+    const dy = player.y - e.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist < player.radius + e.radius * 0.6) {
+      if (player.radius > e.radius * 1.05) {
+        // Eat the enemy
+        e.alive = false;
+        player.radius += EAT_GROWTH;
+        score += Math.floor(e.radius * 2);
+        // Spawn particles
+        for (let j = 0; j < 8; j++) {
+          particles.push(new Particle(e.x, e.y, '#333'));
+        }
+        enemies.splice(i, 1);
+      } else if (e.radius > player.radius * 1.05) {
+        // Player dies
+        player.alive = false;
+        for (let j = 0; j < 20; j++) {
+          particles.push(new Particle(player.x, player.y, '#cc2222'));
+        }
+        setTimeout(() => showGameOver(false), 500);
+        return;
+      }
+    }
+  }
+
+  // Check win condition
+  if (player.radius >= LEVELS[currentLevel - 1].targetSize) {
+    player.alive = false;
+    setTimeout(() => showGameOver(true), 300);
+  }
+
+  // Check time limit
+  const elapsed = (Date.now() - levelStartTime) / 1000;
+  if (elapsed >= LEVELS[currentLevel - 1].timeLimit) {
+    player.alive = false;
+    setTimeout(() => showGameOver(false), 300);
+  }
+}
+
+// ============================================================
+// 补充敌人（保持数量）
+// ============================================================
+function replenishEnemies() {
+  const cfg = LEVELS[currentLevel - 1];
+  while (enemies.length < cfg.enemyCount) {
+    let radius;
+    const isBig = Math.random() < cfg.bigEnemyRatio;
+    if (isBig) {
+      radius = PLAYER_INITIAL_SIZE + Math.random() * (cfg.maxEnemySize - PLAYER_INITIAL_SIZE);
+    } else {
+      radius = MIN_ENEMY_SIZE + Math.random() * (PLAYER_INITIAL_SIZE * 0.9);
+    }
+    // Spawn at edges
+    const side = Math.floor(Math.random() * 4);
+    let x, y;
+    if (side === 0) { x = -radius; y = Math.random() * CANVAS_H; }
+    else if (side === 1) { x = CANVAS_W + radius; y = Math.random() * CANVAS_H; }
+    else if (side === 2) { x = Math.random() * CANVAS_W; y = -radius; }
+    else { x = Math.random() * CANVAS_W; y = CANVAS_H + radius; }
+
+    const enemy = new InkDot(x, y, radius, '#222222');
+    enemy.smart = Math.random() < cfg.smartEnemyRatio;
+    enemies.push(enemy);
+  }
+}
+
+// ============================================================
+// 游戏主循环
+// ============================================================
+function gameLoop() {
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Draw paper background
+  if (paperCanvas) {
+    ctx.drawImage(paperCanvas, 0, 0);
+  }
+
+  if (gameState === 'playing') {
+    // Update
+    if (player && player.alive) player.update();
+    enemies.forEach(e => { if (e.alive) e.update(); });
+    particles.forEach(p => p.update());
+    particles = particles.filter(p => p.life > 0);
+    checkCollisions();
+    replenishEnemies();
+    updateUI();
+  }
+
+  // Draw enemies
+  enemies.forEach(e => { if (e.alive) e.draw(ctx); });
+
+  // Draw player
+  if (player && player.alive) player.draw(ctx);
+
+  // Draw particles
+  particles.forEach(p => p.draw(ctx));
+
+  // Draw cursor
+  if (gameState === 'playing') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200,30,30,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(mouseX, mouseY, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  animFrame = requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+// UI 更新
+// ============================================================
+function updateUI() {
+  if (!player) return;
+  const cfg = LEVELS[currentLevel - 1];
+  document.getElementById('levelInfo').textContent = `第 ${currentLevel} 关`;
+  document.getElementById('scoreText').textContent = `得分: ${score}`;
+  document.getElementById('sizeInfo').textContent = `大小: ${Math.floor(player.radius)}`;
+  const progress = Math.min(100, ((player.radius - PLAYER_INITIAL_SIZE) / (cfg.targetSize - PLAYER_INITIAL_SIZE)) * 100);
+  document.getElementById('progressFill').style.width = progress + '%';
+}
+
+// ============================================================
+// 界面控制
+// ============================================================
+function showStart() {
+  gameState = 'start';
+  document.getElementById('startScreen').classList.remove('hidden');
+  document.getElementById('levelSelectScreen').classList.add('hidden');
+  document.getElementById('gameOverOverlay').classList.add('hidden');
+  document.getElementById('topBar').classList.add('hidden');
+  player = null;
+  enemies = [];
+  particles = [];
+}
+
+function showLevelSelect() {
+  gameState = 'start';
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('levelSelectScreen').classList.remove('hidden');
+  document.getElementById('gameOverOverlay').classList.add('hidden');
+  document.getElementById('topBar').classList.add('hidden');
+  renderLevelButtons();
+}
+
+function renderLevelButtons() {
+  const container = document.getElementById('levelSelect');
+  container.innerHTML = '';
+  for (let i = 1; i <= 50; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn';
+    btn.textContent = i;
+    if (clearedLevels[i]) {
+      btn.classList.add('cleared');
+    } else if (i <= unlockedLevel) {
+      btn.classList.add('unlocked');
+    } else {
+      btn.classList.add('locked');
+    }
+    if (i <= unlockedLevel) {
+      btn.onclick = () => startLevel(i);
+    }
+    container.appendChild(btn);
+  }
+}
+
+function startLevel(levelNum) {
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('levelSelectScreen').classList.add('hidden');
+  document.getElementById('gameOverOverlay').classList.add('hidden');
+  document.getElementById('topBar').classList.remove('hidden');
+  gameState = 'playing';
+  initLevel(levelNum);
+}
+
+function showGameOver(won) {
+  gameState = 'gameover';
+  document.getElementById('gameOverOverlay').classList.remove('hidden');
+  document.getElementById('topBar').classList.add('hidden');
+
+  const title = document.getElementById('gameOverTitle');
+  const resultText = document.getElementById('resultText');
+  const msg = document.getElementById('gameOverMsg');
+  const starsDiv = document.getElementById('starsDisplay');
+
+  if (won) {
+    title.textContent = '🎉 过关成功！';
+    resultText.textContent = `第 ${currentLevel} 关 通过`;
+    resultText.className = 'result-text result-win';
+
+    // Calculate stars based on time
+    const elapsed = (Date.now() - levelStartTime) / 1000;
+    const cfg = LEVELS[currentLevel - 1];
+    let stars = 1;
+    if (elapsed < cfg.timeLimit * 0.5) stars = 3;
+    else if (elapsed < cfg.timeLimit * 0.75) stars = 2;
+
+    starsDiv.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const span = document.createElement('span');
+      span.className = 'star' + (i < stars ? ' filled' : '');
+      span.textContent = '★';
+      starsDiv.appendChild(span);
+    }
+
+    msg.textContent = `用时 ${elapsed.toFixed(1)}秒 | 得分 ${score}`;
+
+    // Save progress
+    if (!clearedLevels[currentLevel] || clearedLevels[currentLevel] < stars) {
+      clearedLevels[currentLevel] = stars;
+    }
+    if (currentLevel >= unlockedLevel && currentLevel < 50) {
+      unlockedLevel = currentLevel + 1;
+    }
+    localStorage.setItem('inkGame_unlocked', unlockedLevel);
+    localStorage.setItem('inkGame_cleared', JSON.stringify(clearedLevels));
+
+    document.getElementById('retryBtn').textContent = currentLevel < 50 ? '下一关' : '再来一次';
+    document.getElementById('retryBtn').onclick = () => {
+      if (currentLevel < 50) {
+        startLevel(currentLevel + 1);
+      } else {
+        startLevel(1);
+      }
+    };
+  } else {
+    title.textContent = '💀 游戏结束';
+    resultText.textContent = `第 ${currentLevel} 关 失败`;
+    resultText.className = 'result-text result-lose';
+    starsDiv.innerHTML = '';
+
+    const elapsed = (Date.now() - levelStartTime) / 1000;
+    const cfg = LEVELS[currentLevel - 1];
+    if (elapsed >= cfg.timeLimit) {
+      msg.textContent = `⏰ 时间耗尽！限时 ${cfg.timeLimit} 秒`;
+    } else {
+      msg.textContent = `被大墨点吞噬了！当前大小: ${Math.floor(player ? player.radius : PLAYER_INITIAL_SIZE)}`;
+    }
+
+    document.getElementById('retryBtn').textContent = '重新挑战';
+    document.getElementById('retryBtn').onclick = () => retryLevel();
+  }
+}
+
+function retryLevel() {
+  startLevel(currentLevel);
+}
+
+// ============================================================
+// 鼠标/触摸事件
+// ============================================================
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = CANVAS_W / rect.width;
+  const scaleY = CANVAS_H / rect.height;
+  mouseX = (e.clientX - rect.left) * scaleX;
+  mouseY = (e.clientY - rect.top) * scaleY;
+});
+
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = CANVAS_W / rect.width;
+  const scaleY = CANVAS_H / rect.height;
+  const touch = e.touches[0];
+  mouseX = (touch.clientX - rect.left) * scaleX;
+  mouseY = (touch.clientY - rect.top) * scaleY;
+}, { passive: false });
+
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = CANVAS_W / rect.width;
+  const scaleY = CANVAS_H / rect.height;
+  const touch = e.touches[0];
+  mouseX = (touch.clientX - rect.left) * scaleX;
+  mouseY = (touch.clientY - rect.top) * scaleY;
+}, { passive: false });
+
+// ============================================================
+// 响应式缩放
+// ============================================================
+function resizeCanvas() {
+  const container = document.getElementById('gameContainer');
+  const maxW = window.innerWidth - 40;
+  const maxH = window.innerHeight - 40;
+  const scale = Math.min(maxW / CANVAS_W, maxH / CANVAS_H, 1);
+  container.style.width = (CANVAS_W * scale) + 'px';
+  container.style.height = (CANVAS_H * scale) + 'px';
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ============================================================
+// 启动游戏
+// ============================================================
+gameLoop();
+</script>
+</body>
+</html>
